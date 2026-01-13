@@ -1,0 +1,216 @@
+1. 
+
+{
+  "namespace": "http://www.benchmark.org/family#",
+  "class_expression": "Brother and (hasSibling some (married some (hasChild some Grandchild)))",
+  "results": [
+    {
+      "fact": "F9M200",
+      "foil": "F9F201",
+      "common": [
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#married> <F9F210> <F9M211>)",
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F9M211> <F9F212>)",
+        "ClassAssertion(<http://www.benchmark.org/family#Grandchild> <F9F212>)"
+      ],
+      "different": [
+        "ClassAssertion(<http://www.benchmark.org/family#Brother> <F9M200>)",
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasSibling> <F9M200> <F9F210>)"
+      ],
+      "fact_mapping": {
+        "_X39": "F9M200",
+        "_X17": "F9F210",
+        "_X11": "F9M211",
+        "_X26": "F9F212"
+      },
+      "foil_mapping": {
+        "_X39": "F9F201",
+        "_X17": "F9F220",
+        "_X11": "F9M221",
+        "_X26": "F9F222"
+      },
+      "conflicts": [],
+      "stats": {
+        "common": 3,
+        "different": 2,
+        "conflicts": 0,
+        "runtime_ms": 5123
+      }
+    }
+  ]
+}
+
+
+
+2. 
+
+{
+  "namespace" : "http://www.benchmark.org/family#",
+  "class_expression" : "Sister and (hasSibling some (married some (hasChild some Grandchild)))",
+  "results" : [ {
+    "fact" : "F9F143",
+    "foil" : "F9M161",
+    "common" : [ "ObjectPropertyAssertion(<http://www.benchmark.org/family#married> <F9M153> <F9F154>)", "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F9F154> <F9M155>)", "ClassAssertion(<http://www.benchmark.org/family#Grandson> <F9M155>)" ],
+    "different" : [ "ClassAssertion(<http://www.benchmark.org/family#Sister> <F9F143>)", "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasSibling> <F9F143> <F9M153>)" ],
+    "fact_mapping" : {
+      "_X26" : "F9M155",
+      "_X17" : "F9M153",
+      "_X39" : "F9F143",
+      "_X11" : "F9F154"
+    },
+    "foil_mapping" : {
+      "_X26" : "F9M161",
+      "_X17" : "F9F160",
+      "_X39" : "F9M161",
+      "_X11" : "F9M159"
+    },
+    "conflicts" : [ ],
+    "stats" : {
+      "common" : 3,
+      "different" : 2,
+      "conflicts" : 0,
+      "runtime_ms" : 6887
+    }
+  } ]
+} 
+
+
+3.
+
+{
+  "namespace" : "http://www.benchmark.org/family#",
+  "class_expression" : "hasChild some Male",
+  "results" : [ {
+    "fact" : "F10M171",
+    "foil" : "F4F56",
+    "common" : [ "ClassAssertion(<http://www.benchmark.org/family#Male> <F10M173>)" ],
+    "different" : [ "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F10M171> <F10M173>)" ],
+    "fact_mapping" : {
+      "_X2" : "F10M173",
+      "_X7" : "F10M171"
+    },
+    "foil_mapping" : {
+      "_X2" : "F4M54",
+      "_X7" : "F4F56"
+    },
+    "conflicts" : [ ],
+    "stats" : {
+      "common" : 1,
+      "different" : 1,
+      "conflicts" : 0,
+      "runtime_ms" : 418
+    }
+  } ]
+}
+
+4. FACT satisfies (all atoms provable)
+
+{
+  "namespace": "http://www.benchmark.org/family#",
+  "class_expression": "Mother and (hasChild some Daughter)",
+  "results": [
+    {
+      "fact": "F9F300",
+      "foil": "F9M301",
+      "common": [
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F9F300> <F9F302>)"
+      ],
+      "different": [
+        "ClassAssertion(<http://www.benchmark.org/family#Mother> <F9F300>)",
+        "ClassAssertion(<http://www.benchmark.org/family#Daughter> <F9F302>)"
+      ],
+      "fact_mapping": {
+        "_X1": "F9F300",
+        "_X2": "F9F302"
+      },
+      "foil_mapping": {
+        "_X1": "F9M301",
+        "_X2": "F9F303"
+      },
+      "conflicts": [],
+      "stats": {
+        "common": 1,
+        "different": 2,
+        "conflicts": 0,
+        "runtime_ms": 4021
+      }
+    }
+  ]
+}
+
+
+5. FACT not proven (missing class assertion)
+
+{
+  "namespace": "http://www.benchmark.org/family#",
+  "class_expression": "Father and (hasChild some Son)",
+  "results": [
+    {
+      "fact": "F9M310",
+      "foil": "F9M311",
+      "common": [
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F9M310> <F9M312>)"
+      ],
+      "different": [
+        "ClassAssertion(<http://www.benchmark.org/family#Father> <F9M310>)"
+      ],
+      "fact_mapping": {
+        "_X1": "F9M310",
+        "_X2": "F9M312"
+      },
+      "foil_mapping": {
+        "_X1": "F9M311",
+        "_X2": "F9M313"
+      },
+      "conflicts": [],
+      "stats": {
+        "common": 1,
+        "different": 1,
+        "conflicts": 0,
+        "runtime_ms": 3664
+      }
+    }
+  ]
+}
+
+6. Nested existential + conflict (FACT fails)
+
+{
+  "namespace": "http://www.benchmark.org/family#",
+  "class_expression": "Sister and (hasSibling some (hasChild some Nephew))",
+  "results": [
+    {
+      "fact": "F9F320",
+      "foil": "F9F321",
+      "common": [
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasSibling> <F9F320> <F9M322>)",
+        "ObjectPropertyAssertion(<http://www.benchmark.org/family#hasChild> <F9M322> <F9M323>)"
+      ],
+      "different": [
+        "ClassAssertion(<http://www.benchmark.org/family#Sister> <F9F320>)"
+      ],
+      "fact_mapping": {
+        "_X1": "F9F320",
+        "_X2": "F9M322",
+        "_X3": "F9M323"
+      },
+      "foil_mapping": {
+        "_X1": "F9F321",
+        "_X2": "F9M324",
+        "_X3": "F9M325"
+      },
+      "conflicts": [
+        "ClassAssertion(<http://www.benchmark.org/family#Niece> <F9M323>)"
+      ],
+      "stats": {
+        "common": 2,
+        "different": 1,
+        "conflicts": 1,
+        "runtime_ms": 5892
+      }
+    }
+  ]
+}
+
+
+
+

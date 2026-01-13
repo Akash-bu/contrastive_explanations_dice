@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Contrastive Explanations Reasoner</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 50%, #f0f4f8 100%);
+      background-attachment: fixed;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Animated background particles effect */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, rgba(139, 92, 246, 0.06) 0%, transparent 50%);
+      animation: backgroundShift 20s ease infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    @keyframes backgroundShift {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.1); }
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      margin-top: 50px;
+      padding: 48px 64px;
+      border-radius: 24px;
+      box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      width: 980px;
+      max-width: 94vw;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      position: relative;
+      z-index: 1;
+      animation: fadeInUp 0.6s ease-out;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    h2 {
+      text-align: center;
+      color: #1e293b;
+      margin-bottom: 30px;
+      font-size: 32px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+
+    h3 {
+      color: #334155;
+      font-weight: 600;
+      margin-top: 0;
+    }
+
+    h3.section-title {
+      text-align: center;
+      color: #475569;
+      font-size: 18px;
+      margin-top: 30px;
+      margin-bottom: 15px;
+      background: rgba(99, 102, 241, 0.1);
+      backdrop-filter: blur(10px);
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+    }
+
+    label {
+      display: block;
+      margin-top: 20px;
+      font-weight: 600;
+      color: #334155;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    select {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 12px;
+      margin-top: 8px;
+      font-size: 15px;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(10px);
+      color: #1e293b;
+      transition: all 0.3s ease;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.5);
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    }
+
+    input[type="file"] {
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: rgba(99, 102, 241, 0.1);
+      color: #4f46e5;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-right: 12px;
+      transition: all 0.3s ease;
+      font-weight: 600;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: rgba(99, 102, 241, 0.5);
+    }
+
+    button {
+      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+      color: white;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 12px;
+      margin-top: 25px;
+      margin-right: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    button:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    #downloadBtn {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+    }
+
+    #downloadBtn:hover {
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+    }
+
+    #downloadToast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.3);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    #downloadToast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #resultBox,
+    #chatSection {
+      margin-top: 30px;
+      padding: 28px;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(15px);
+      animation: fadeIn 0.5s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    #jsonOutput {
+      background: rgba(15, 15, 23, 0.9);
+      color: #00ff99;
+      padding: 18px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: auto;
+      min-height: 180px;
+      white-space: pre-wrap;
+      border: 1px solid rgba(0, 255, 153, 0.2);
+      font-family: 'Courier New', monospace;
+    }
+
+    #chatBox {
+      margin-top: 15px;
+      background: rgba(248, 250, 252, 0.9);
+      backdrop-filter: blur(10px);
+      padding: 18px;
+      border-radius: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    #chatBox .chat-message {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    #chatBox .chat-message strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    #chatBox .chat-message.user {
+      background: #2563eb;
+      border-color: rgba(37, 99, 235, 0.35);
+      color: #ffffff;
+    }
+
+    #chatBox .chat-message.user strong {
+      color: #e0e7ff;
+    }
+
+    #chatBox .chat-message.bot {
+      background: #ffffff;
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #0f172a;
+    }
+
+    #chatBox .chat-message.bot strong {
+      color: #1e293b;
+    }
+
+    #userMessage {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      margin-top: 15px;
+      font-size: 15px;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(10px);
+      color: #1e293b;
+      transition: all 0.3s ease;
+    }
+
+    #chatSection button {
+      margin-top: 14px;
+      align-self: flex-end;
+    }
+
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #userMessage:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.5);
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    }
+
+    /* Tooltip styling */
+    .tooltip {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+      color: #6366f1;
+      font-weight: bold;
+      font-size: 14px;
+      margin-left: 5px;
+      vertical-align: middle;
+      transition: color 0.3s ease;
+    }
+
+    .tooltip:hover {
+      color: #4f46e5;
+    }
+
+    .tooltip .tooltiptext {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      z-index: 9999;
+      top: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      color: #1e293b;
+      border-radius: 12px;
+      padding: 14px 16px;
+      width: 380px;
+      max-width: 90vw;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: left;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      overflow-y: auto;
+      max-height: 260px;
+    }
+
+    .tooltip:hover .tooltiptext {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .or-divider {
+      text-align: center;
+      font-weight: 600;
+      color: rgba(100, 116, 139, 0.6);
+      margin-top: 25px;
+      margin-bottom: 15px;
+      position: relative;
+      font-size: 14px;
+    }
+
+    .or-divider::before,
+    .or-divider::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 40%;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.15), transparent);
+    }
+
+    .or-divider::before {
+      left: 0;
+    }
+
+    .or-divider::after {
+      right: 0;
+    }
+    
+    #reasonerOutput {
+      background: rgba(15, 15, 23, 0.9);
+      color: #00ff99;
+      padding: 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin-bottom: 15px;
+      border: 1px solid rgba(0, 255, 153, 0.2);
+      font-family: 'Courier New', monospace;
+    }
+
+    #naturalExplanation {
+      background: rgba(99, 102, 241, 0.08);
+      backdrop-filter: blur(10px);
+      color: #334155;
+      font-size: 15px;
+      padding: 18px;
+      border-left: 4px solid #6366f1;
+      border-radius: 8px;
+      line-height: 1.6;
+    }
+
+    #resonerOutput {
+      background: rgba(15, 15, 23, 0.9) !important;
+      color: #00ff99 !important;
+      padding: 16px !important;
+      border-radius: 12px !important;
+      font-size: 14px !important;
+      line-height: 1.5 !important;
+      overflow-x: auto !important;
+      white-space: pre-wrap !important;
+      border: 1px solid rgba(0, 255, 153, 0.2) !important;
+      font-family: 'Courier New', monospace !important;
+    }
+
+    center {
+      text-align: center;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.8);
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.4);
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.6);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h2>Contrastive Explanations Reasoner</h2>
+
+    <form id="generateForm" enctype="multipart/form-data">
+
+      <label for="reasoner">Reasoner</label>
+      <select name="reasoner" id="reasoner">
+        <option value="HermiT">HermiT</option>
+        <option value="ELK">ELK</option>
+      </select>
+
+      <label for="owl_file">OWL File</label>
+      <input type="file" name="owl_file" required accept=".owl">
+
+      <h3 class="section-title">Upload JSON OR Enter Details Manually</h3>
+
+        <label for="json_file">Upload input JSON File
+        <span class="tooltip">
+            ⓘ
+            <span class="tooltiptext">
+        Example JSON structure:
+
+        {
+        "experiments": [
+            {
+            "class_expression": "hasChild some Male",
+            "facts": ["F10M171"],
+            "foils": ["F4F56"]
+            },
+            {
+            "class_expression": "Sister and (hasSibling some (married some (hasChild some Grandchild)))",
+            "facts": ["F9F143", "F9F148"],
+            "foils": ["F9M161", "F9M147"]
+            }
+        ]
+        }
+            </span>
+        </span>
+        </label>
+
+      <input type="file" name="json_file" id="json_file" accept=".json" />
+
+      <div class="or-divider">or</div>
+
+      <label for="class_expression">Class Expression</label>
+      <input type="text" name="class_expression" placeholder="e.g., hasChild some Male">
+
+      <label for="facts">Facts</label>
+      <input type="text" name="facts" placeholder="Comma separated facts e.g., F9F143, F9F148">
+
+      <label for="foils">Foils</label>
+      <input type="text" name="foils" placeholder="Comma separated foils e.g., F9M161, F9M147">
+
+      <center>
+        <button type="submit">Generate</button>
+        <button type="submit">Visualize</button>
+      </center>
+    </form>
+
+    <div id="resultBox" style="display:none;">
+      <h3>Reasoner output</h3>
+    <pre id="resonerOutput"></pre>
+
+        <button id="downloadBtn" 
+        style="display:none;">
+        ⬇ Download JSON
+        </button>
+
+      
+      <h3 style="margin-top: 25px;">Generated Explanation</h3>
+      <pre id="jsonOutput"></pre>
+      <p id="naturalExplanation"></p>
+    </div>
+
+    <div id="chatSection" class="chat-panel" style="display:none;">
+      <h3>Ask Lucida, our OWL expert</h3>
+      <div id="chatBox"></div>
+      <input id="userMessage" placeholder="Ask Lucida..." />
+      <button onclick="sendMessage()">Ask</button>
+    </div>
+  </div>
+  <div id="downloadToast">Download started</div>
+
+  <script>
+    document.getElementById('generateForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const response = await fetch('/generate', { method: 'POST', body: formData });
+      const data = await response.json();
+
+      document.getElementById('resultBox').style.display = 'block';
+      document.getElementById('chatSection').style.display = 'block';
+   
+    const reasonerBox = document.getElementById('resonerOutput');
+    if (data.reasoner_output !== undefined && data.reasoner_output !== null) 
+    {
+        reasonerBox.textContent = JSON.stringify(data.reasoner_output, null, 2);
+    } else if (data.error) 
+    {
+        reasonerBox.textContent = JSON.stringify({ error: data.error, stderr: data.stderr, stdout: data.stdout }, null, 2);
+    } else 
+    {
+        reasonerBox.textContent = "No JSON output available. Check console for details.";
+    }
+
+    // LLM generated explanation
+    const jsonOutput = document.getElementById('jsonOutput');
+    jsonOutput.textContent = data.explanation || ""; // for later to integrate my_llm.py
+    const explanationId = data.explanation_id || data.output_json;
+    if (explanationId) {
+      const statusLines = [
+        "Lucida is warming up the neurons…",
+        "Summoning a contrastive storyteller…",
+        "Synthesizing the why-not and why-yes…",
+        "Dusting off axioms and weaving the tale…",
+        "Reasoning in progress — hang tight.",
+      ];
+      let statusTick = 0;
+      const setStatus = (text) => {
+        jsonOutput.textContent = text;
+      };
+      const pollExplanation = async () => {
+        try {
+          const expResponse = await fetch(`/explanation/${explanationId}`);
+          if (!expResponse.ok) {
+            setStatus("Lucida lost the thread — retrying the thread…");
+            setTimeout(pollExplanation, 2000);
+            return;
+          }
+          const expData = await expResponse.json();
+          if (expData.status === "ready") {
+            jsonOutput.textContent = expData.explanation || "";
+            return;
+          }
+          if (expData.status === "error") {
+            jsonOutput.textContent = expData.error || "LLM explanation unavailable.";
+            return;
+          }
+          if (expData.status === "running" && expData.fallback) {
+            jsonOutput.textContent = `${expData.fallback}\n\nLLM is still working…`;
+          }
+          setStatus(statusLines[statusTick % statusLines.length]);
+          statusTick += 1;
+          setTimeout(pollExplanation, 2000);
+        } catch (err) {
+          setStatus("The muse stumbled — trying again…");
+          setTimeout(pollExplanation, 3000);
+        }
+      };
+      setTimeout(pollExplanation, 1500);
+    }
+
+    // Show explanation summary
+    const naturalExplanation = document.getElementById('naturalExplanation');
+    const outputFileLabel = data.output_json ? `Output file: ${data.output_json}` : "";
+    naturalExplanation.textContent = outputFileLabel || "Reasoner completed.";
+
+    // Enable download button
+    const downloadBtn = document.getElementById('downloadBtn');
+    if (data.output_json) 
+    {
+        downloadBtn.style.display = 'inline-block';
+        downloadBtn.onclick = () =>
+        {
+        window.open(`/download/${data.output_json}`, '_blank');
+        const toast = document.getElementById('downloadToast');
+        toast.classList.add('show');
+        clearTimeout(window._downloadToastTimer);
+        window._downloadToastTimer = setTimeout(() => {
+          toast.classList.remove('show');
+        }, 2200);
+        };
+    } else 
+    {
+        downloadBtn.style.display = 'none';
+    }
+      window.explanationContext = data.stdout || "";
+    };
+
+    async function sendMessage() {
+      const input = document.getElementById('userMessage');
+      if (!input) {
+        return;
+      }
+      const message = input.value.trim();
+      if (!message) {
+        return;
+      }
+      input.value = "";
+      const response = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-type': 'application/json' },
+        body: JSON.stringify({ message, context: window.explanationContext })
+      });
+
+      const data = await response.json();
+      const chatBox = document.getElementById('chatBox');
+      chatBox.innerHTML += `
+        <div class="chat-message user"><strong>You:</strong>${message}</div>
+        <div class="chat-message bot"><strong>Lucida:</strong>${data.reply}</div>
+      `;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById('userMessage').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+  </script>
+</body>
+</html>
