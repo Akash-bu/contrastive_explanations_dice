@@ -534,7 +534,7 @@
 
       <center>
         <button type="submit">Generate</button>
-        <button type="submit">Visualize</button>
+        <button type="button">Visualize</button>
       </center>
     </form>
 
@@ -586,7 +586,7 @@
 
     // LLM generated explanation
     const jsonOutput = document.getElementById('jsonOutput');
-    jsonOutput.textContent = data.explanation || ""; // for later to integrate my_llm.py
+    jsonOutput.textContent = data.explanation || ""; 
     const explanationId = data.explanation_id || data.output_json;
     if (explanationId) {
       const statusLines = [

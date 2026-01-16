@@ -260,10 +260,14 @@ def generate():
 
     # --- Build Java command and run the subprocesss---
     project_root = os.path.dirname(os.path.dirname(BASE_DIR))
-    classpath = (
-        os.path.join(project_root, "target", "classes")
-        + ":"
-        + os.path.join(project_root, "target", "contrastive-explanations-0.3-SNAPSHOT-jar-with-dependencies.jar")
+    # Old classpath:
+    # classpath = (
+    #     os.path.join(project_root, "target", "classes")
+    #     + ":"
+    #     + os.path.join(project_root, "target", "contrastive-explanations-0.3-SNAPSHOT-jar-with-dependencies.jar")
+    # )
+    classpath = os.path.join(
+        project_root, "experiments", "contrastive-explanations-reasoner.jar"
     )
 
     command = [

@@ -1,0 +1,11 @@
+huggingface_hub
+flask
+werkzeug
+torch
+transformers
+peft
+accelerate
+sentencepiece
+fastapi
+uvicorn
+pydantic

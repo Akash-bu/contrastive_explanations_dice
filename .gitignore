@@ -23,8 +23,22 @@ out/
 *.tar.gz
 *.rar
 
+*.owl
+*.json
+
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
 
 target
+
+#project recon ignore files
+venv/
+.env
+cmd.txt
+
+experiments/User_Interface/outputs/
+experiments/User_Interface/uploads/
+
+experiments/User_Interface/llama_3_1_chat.py
+experiments/User_Interface/prompt_tester.py
