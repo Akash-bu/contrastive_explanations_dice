@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify, send_from_directory
 import subprocess, json, os, logging, threading, time, hashlib
 from datetime import datetime
 
+from experiments.User_Interface.graph_representation import generate_graphs
 from inference_lora import generate_explanation_from_reasoner_output
 from chat_server import generate_reply
 
@@ -145,12 +146,7 @@ def _history_has_input_json():
             return True
     return False
 
-@app.route('/')
-def index():
-    return render_template('index.html')
-
-@app.route('/generate', methods=['POST'])
-def generate():
+def _validate_and_run_reasoner():
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     os.makedirs(app.config['OUTPUT_FOLDER'], exist_ok=True)
 
@@ -168,13 +164,13 @@ def generate():
             "error": "OWL file is required.",
             "reasoner_output": {"error": "OWL file is required"}
         })
-    
+
     if not reasoner:
         return jsonify({
             "error": "Reasoner selection is required.",
             "reasoner_output": {"error": "Reasoner selection is required"}
         })
-    
+
     filename, ext = os.path.splitext(file.filename)
     owl_file = f"{filename}_{timestamp}{ext}"
     filepath = os.path.join(app.config['UPLOAD_FOLDER'], owl_file)
@@ -182,7 +178,7 @@ def generate():
     owl_hash_full = _file_sha256(filepath)
     owl_hash = owl_hash_full[:12]
     _cleanup_duplicate_owl(app.config['UPLOAD_FOLDER'], filepath, owl_hash_full)
-    
+
     output_filename = f"reasoner_output_{timestamp}"
     output_file_path = os.path.join(app.config['OUTPUT_FOLDER'], output_filename)
 
@@ -190,29 +186,29 @@ def generate():
     if json_file and json_file.filename.endswith('.json'):
         temp_json_filename = f"temp_{os.path.splitext(json_file.filename)[0]}_{timestamp}.json"
         temp_json_path = os.path.join(app.config['UPLOAD_FOLDER'], temp_json_filename)
-        json_file.save(temp_json_path) #temporary json file is saved in the uploads folder
-        
+        json_file.save(temp_json_path)  # temporary json file is saved in the uploads folder
+
         with open(temp_json_path, "r") as f:
             uploaded_json = json.load(f)
-        
+
         if "experiments" not in uploaded_json:
-            os.remove(temp_json_path) #temporary json file is removed from the uploads folder
+            os.remove(temp_json_path)  # temporary json file is removed from the uploads folder
             return jsonify({
                 "error": "JSON file must contain an 'experiments' field.",
                 "reasoner_output": {"error": "Missing 'experiments' field in JSON"}
             })
-        
+
         experiments = uploaded_json["experiments"]
         if not isinstance(experiments, list) or len(experiments) == 0:
-            os.remove(temp_json_path) #temporary json file is removed
+            os.remove(temp_json_path)  # temporary json file is removed
             return jsonify({
                 "error": "JSON file must contain a non-empty 'experiments' array.",
                 "reasoner_output": {"error": "Invalid or empty 'experiments' array in JSON"}
             })
-        
+
         # Clean up temp file
         os.remove(temp_json_path)
-        
+
     # --- CASE 2: User entered the details manually ---
     else:
         if not class_expression or not facts or not foils:
@@ -220,7 +216,7 @@ def generate():
                 "error": "Please provide class expression, facts, and foils when not uploading a JSON file.",
                 "reasoner_output": {"error": "Missing required fields for manual entry"}
             })
-        
+
         experiments = [
             {
                 "class_expression": class_expression,
@@ -228,11 +224,11 @@ def generate():
                 "foils": [f.strip() for f in foils.split(",") if f.strip()]
             }
         ]
-    
+
     input_json = {
         "ontology_input_file_path": filepath,
         "output_file_path": output_file_path,
-        "reasoner": reasoner.upper(), 
+        "reasoner": reasoner.upper(),
         "output_format": "json",
         "experiments": experiments
     }
@@ -248,10 +244,10 @@ def generate():
     ).hexdigest()[:12]
     input_json_filename = f"input_json_{signature}.json"
     input_json_path = os.path.join(app.config['UPLOAD_FOLDER'], input_json_filename)
-    
+
     with open(input_json_path, "w") as f:
         json.dump(input_json, f, indent=2)
-    
+
     logging.info(f"Created input JSON: {input_json_path}")
     logging.info(f"OWL file: {filepath}")
     logging.info(f"Reasoner: {reasoner}")
@@ -334,8 +330,28 @@ def generate():
         else:
             logging.warning("No output file found after Java execution")
             reasoner_output = {"error": "Output file not found. Check Java stdout/stderr for details."}
+        return reasoner_output, output_file_found, timestamp, result, input_json_path
+    except subprocess.CalledProcessError as e:
+        return jsonify({
+            "error": "Java execution failed",
+            "stderr": e.stderr,
+            "stdout": e.stdout,
+            "reasoner_output": {"error": "Java execution failed", "stderr": e.stderr, "stdout": e.stdout}
+        })
 
+@app.route('/')
+def index():
+    return render_template('index.html')
 
+@app.route('/visualise', methods=['POST'])
+def visualise():
+    reasoner_output, output_file_found, timestamp, result, input_json_path = _validate_and_run_reasoner()
+    return generate_graphs(output_file_found)
+
+@app.route('/generate', methods=['POST'])
+def generate():
+    reasoner_output, output_file_found, timestamp, result, input_json_path = _validate_and_run_reasoner()
+    try:
         global LATEST_REASONER_OUTPUT, LATEST_EXPLANATION_ID
         LATEST_REASONER_OUTPUT = reasoner_output
         with CHAT_LOCK:
