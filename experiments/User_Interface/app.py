@@ -4,7 +4,7 @@ from datetime import datetime
 
 from experiments.User_Interface.graph_representation import generate_graphs
 from inference_lora import generate_explanation_from_reasoner_output
-from chat_server import generate_reply
+# from chat_server import generate_reply
 
 logging.basicConfig(level=logging.INFO)
 
@@ -343,117 +343,117 @@ def _validate_and_run_reasoner():
 def index():
     return render_template('index.html')
 
-@app.route('/visualise', methods=['POST'])
+@app.route('/visualize', methods=['POST'])
 def visualise():
     reasoner_output, output_file_found, timestamp, result, input_json_path = _validate_and_run_reasoner()
     return generate_graphs(output_file_found)
 
-@app.route('/generate', methods=['POST'])
-def generate():
-    reasoner_output, output_file_found, timestamp, result, input_json_path = _validate_and_run_reasoner()
-    try:
-        global LATEST_REASONER_OUTPUT, LATEST_EXPLANATION_ID
-        LATEST_REASONER_OUTPUT = reasoner_output
-        with CHAT_LOCK:
-            CHAT_HISTORY.clear()
-        LATEST_EXPLANATION_ID = None
+# @app.route('/generate', methods=['POST'])
+# def generate():
+#     reasoner_output, output_file_found, timestamp, result, input_json_path = _validate_and_run_reasoner()
+#     try:
+#         global LATEST_REASONER_OUTPUT, LATEST_EXPLANATION_ID
+#         LATEST_REASONER_OUTPUT = reasoner_output
+#         with CHAT_LOCK:
+#             CHAT_HISTORY.clear()
+#         LATEST_EXPLANATION_ID = None
+#
+#         explanation_id = None
+#         explanation = None
+#         has_error = isinstance(reasoner_output, dict) and "error" in reasoner_output
+#         if isinstance(reasoner_output, (list, dict)) and not has_error:
+#             explanation_id = os.path.basename(output_file_found) if output_file_found else f"exp_{timestamp}"
+#             _store_explanation(explanation_id, "pending")
+#             threading.Thread(
+#                 target=_generate_explanation_async,
+#                 args=(explanation_id, reasoner_output),
+#                 daemon=True,
+#             ).start()
+#             explanation = "Generating explanation..."
+#             LATEST_EXPLANATION_ID = explanation_id
+#
+#         response_data = {
+#             "stdout": result.stdout.strip(),
+#             "stderr": result.stderr.strip(),
+#             "used_input_json": os.path.basename(input_json_path),
+#             "reasoner_output": reasoner_output,
+#             "explanation": explanation,
+#         }
+#
+#         # Only include output_json if file was found
+#         if output_file_found:
+#             response_data["output_json"] = os.path.basename(output_file_found)
+#         if explanation_id:
+#             response_data["explanation_id"] = explanation_id
+#
+#         return jsonify(response_data)
+#
+#     except subprocess.CalledProcessError as e:
+#         return jsonify({
+#             "error": "Java execution failed",
+#             "stderr": e.stderr,
+#             "stdout": e.stdout,
+#             "reasoner_output": {"error": "Java execution failed", "stderr": e.stderr, "stdout": e.stdout}
+#         })
 
-        explanation_id = None
-        explanation = None
-        has_error = isinstance(reasoner_output, dict) and "error" in reasoner_output
-        if isinstance(reasoner_output, (list, dict)) and not has_error:
-            explanation_id = os.path.basename(output_file_found) if output_file_found else f"exp_{timestamp}"
-            _store_explanation(explanation_id, "pending")
-            threading.Thread(
-                target=_generate_explanation_async,
-                args=(explanation_id, reasoner_output),
-                daemon=True,
-            ).start()
-            explanation = "Generating explanation..."
-            LATEST_EXPLANATION_ID = explanation_id
+# @app.route('/download/<path:filename>')
+# def download_file(filename):
+#     output_dir = app.config['OUTPUT_FOLDER']
+#     return send_from_directory(output_dir, filename, as_attachment = True)
 
-        response_data = {
-            "stdout": result.stdout.strip(),
-            "stderr": result.stderr.strip(),
-            "used_input_json": os.path.basename(input_json_path),
-            "reasoner_output": reasoner_output,
-            "explanation": explanation,
-        }
-        
-        # Only include output_json if file was found
-        if output_file_found:
-            response_data["output_json"] = os.path.basename(output_file_found)
-        if explanation_id:
-            response_data["explanation_id"] = explanation_id
-        
-        return jsonify(response_data)
-
-    except subprocess.CalledProcessError as e:
-        return jsonify({
-            "error": "Java execution failed",
-            "stderr": e.stderr,
-            "stdout": e.stdout,
-            "reasoner_output": {"error": "Java execution failed", "stderr": e.stderr, "stdout": e.stdout}
-        })
-
-@app.route('/download/<path:filename>')
-def download_file(filename):
-    output_dir = app.config['OUTPUT_FOLDER']
-    return send_from_directory(output_dir, filename, as_attachment = True)
-
-@app.route('/explanation/<path:explanation_id>')
-def explanation_status(explanation_id):
-    with EXPLANATION_LOCK:
-        data = EXPLANATION_STORE.get(explanation_id)
-    if not data:
-        return jsonify({"status": "missing"}), 404
-    if data["status"] in {"pending", "running"}:
-        elapsed = time.time() - data.get("updated_at", time.time())
-        if elapsed > EXPLANATION_TIMEOUT_SEC:
-            fallback = data.get("fallback")
-            if fallback:
-                _store_explanation(
-                    explanation_id,
-                    "ready",
-                    explanation=(
-                        f"{fallback}\n\n"
-                        "LLM timed out; showing a baseline explanation. "
-                        "Try again or reduce generation length."
-                    ),
-                )
-            else:
-                _store_explanation(
-                    explanation_id,
-                    "error",
-                    error="LLM explanation timed out. Try again or reduce generation length.",
-                )
-            with EXPLANATION_LOCK:
-                data = EXPLANATION_STORE.get(explanation_id)
-    return jsonify(data)
-
-@app.route('/chat', methods=['POST'])
-def chat():
-    payload = request.get_json(silent=True) or {}
-    message = payload.get("message", "").strip()
-    if not message:
-        return jsonify({"reply": "Please enter a question."})
-    try:
-        with CHAT_LOCK:
-            explanation_context = _get_latest_explanation_context() if LATEST_REASONER_OUTPUT else None
-            _ensure_explanation_system_message(explanation_context)
-            if LATEST_REASONER_OUTPUT and not _history_has_input_json():
-                chat_input = f"{message}\n\nINPUT JSON:\n{json.dumps(LATEST_REASONER_OUTPUT, indent=2)}"
-            else:
-                chat_input = message
-            CHAT_HISTORY.append({"role": "user", "content": chat_input})
-            reply, errors = generate_reply(CHAT_HISTORY)
-            CHAT_HISTORY.append({"role": "assistant", "content": reply})
-        if errors:
-            reply = reply if reply else "Chat response failed validation."
-    except Exception as exc:
-        logging.exception("LLM chat failed: %s", exc)
-        reply = "Chat is unavailable right now."
-    return jsonify({"reply": reply})
+# @app.route('/explanation/<path:explanation_id>')
+# def explanation_status(explanation_id):
+#     with EXPLANATION_LOCK:
+#         data = EXPLANATION_STORE.get(explanation_id)
+#     if not data:
+#         return jsonify({"status": "missing"}), 404
+#     if data["status"] in {"pending", "running"}:
+#         elapsed = time.time() - data.get("updated_at", time.time())
+#         if elapsed > EXPLANATION_TIMEOUT_SEC:
+#             fallback = data.get("fallback")
+#             if fallback:
+#                 _store_explanation(
+#                     explanation_id,
+#                     "ready",
+#                     explanation=(
+#                         f"{fallback}\n\n"
+#                         "LLM timed out; showing a baseline explanation. "
+#                         "Try again or reduce generation length."
+#                     ),
+#                 )
+#             else:
+#                 _store_explanation(
+#                     explanation_id,
+#                     "error",
+#                     error="LLM explanation timed out. Try again or reduce generation length.",
+#                 )
+#             with EXPLANATION_LOCK:
+#                 data = EXPLANATION_STORE.get(explanation_id)
+#     return jsonify(data)
+#
+# @app.route('/chat', methods=['POST'])
+# def chat():
+#     payload = request.get_json(silent=True) or {}
+#     message = payload.get("message", "").strip()
+#     if not message:
+#         return jsonify({"reply": "Please enter a question."})
+#     try:
+#         with CHAT_LOCK:
+#             explanation_context = _get_latest_explanation_context() if LATEST_REASONER_OUTPUT else None
+#             _ensure_explanation_system_message(explanation_context)
+#             if LATEST_REASONER_OUTPUT and not _history_has_input_json():
+#                 chat_input = f"{message}\n\nINPUT JSON:\n{json.dumps(LATEST_REASONER_OUTPUT, indent=2)}"
+#             else:
+#                 chat_input = message
+#             CHAT_HISTORY.append({"role": "user", "content": chat_input})
+#             reply, errors = generate_reply(CHAT_HISTORY)
+#             CHAT_HISTORY.append({"role": "assistant", "content": reply})
+#         if errors:
+#             reply = reply if reply else "Chat response failed validation."
+#     except Exception as exc:
+#         logging.exception("LLM chat failed: %s", exc)
+#         reply = "Chat is unavailable right now."
+#     return jsonify({"reply": reply})
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5001, debug=True)

@@ -144,7 +144,8 @@ def setup_graphviz():
 
 def generate_graphs(input_file):
     setup_graphviz()
-    data = json.loads(input_file.read().decode("utf-8"))
+    with open (input_file, "r") as input_file:
+        data = json.loads(input_file.read())
     class_expr = data[0].get("class_expression", "<no class expression>")
     results = data[0].get("results", []) or []
     return build_and_save_graph(class_expr, results[0])
