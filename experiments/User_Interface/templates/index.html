@@ -534,7 +534,7 @@
 
       <center>
         <button type="submit">Generate</button>
-        <button type="button">Visualize</button>
+          <button type="button" id="visualizeBtn">Visualize</button>
       </center>
     </form>
 
@@ -689,6 +689,33 @@
         sendMessage();
       }
     });
+    document.getElementById('visualizeBtn').onclick = async () => {
+        const form = document.getElementById('generateForm');
+        const formData = new FormData(form);
+
+        try {
+            const response = await fetch('/visualize', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`Visualization failed: ${response.status}`);
+            }
+            const blob = await response.blob();
+            const imageUrl = URL.createObjectURL(blob);
+            document.getElementById('resultBox').style.display = 'block';
+            const naturalExplanation = document.getElementById('naturalExplanation');
+            naturalExplanation.innerHTML = `
+          <h4>Visualization</h4>
+          <img src="${imageUrl}"
+               style="max-width:100%; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.15);">
+        `;
+        } catch (err) {
+            console.error(err);
+            alert("Failed to visualize graph");
+        }
+    };
   </script>
 </body>
 </html>

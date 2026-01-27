@@ -9,3 +9,4 @@ sentencepiece
 fastapi
 uvicorn
 pydantic
+graphviz
